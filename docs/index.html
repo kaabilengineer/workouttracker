@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Iron Log — Weekly Workout Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #121214;
+    --surface: #1B1B1F;
+    --surface2: #232327;
+    --line: #313136;
+    --text: #ECEAE4;
+    --muted: #8B8B92;
+    --accent: #E8B900;   /* iron / warning-tape yellow */
+    --effort: #FF5A36;   /* effort red-orange, for active/rest states */
+    --c-chest:   #FF5A36;
+    --c-back:    #3E8EFF;
+    --c-legs:    #3ECF6A;
+    --c-shoulders:#E8B900;
+    --c-arms:    #B583FF;
+    --c-abs:     #38C6D9;
+    --c-forearms:#FF8FD8;
+    --c-warmup:  #8B8B92;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -10%, rgba(232,185,0,0.07), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:24px 16px 60px;
+  }
+  .wrap{ width:100%; max-width:640px; }
+
+  /* ---------- Header ---------- */
+  .brand{
+    display:flex; align-items:baseline; gap:10px; justify-content:center;
+    margin-bottom:28px;
+  }
+  .brand .mark{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:42px; letter-spacing:2px; color:var(--text); line-height:1;
+  }
+  .brand .mark span{ color:var(--accent); }
+  .brand .tag{ font-size:12px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; }
+
+  /* ---------- Day select ---------- */
+  .day-grid{
+    display:grid; grid-template-columns:1fr 1fr; gap:12px;
+  }
+  .day-card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px 16px 14px;
+    text-align:left;
+    cursor:pointer;
+    transition:border-color .15s, transform .1s;
+    color:var(--text);
+    font-family:inherit;
+  }
+  .day-card:hover{ border-color:var(--accent); transform:translateY(-2px); }
+  .day-card:active{ transform:translateY(0px); }
+  .day-card .dname{
+    font-family:'Bebas Neue',sans-serif; font-size:26px; letter-spacing:1px; color:var(--text);
+  }
+  .day-card .dfocus{ font-size:12.5px; color:var(--muted); margin-top:2px; margin-bottom:10px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .chip{
+    font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.5px;
+    padding:3px 8px; border-radius:100px; color:#0D0D0F;
+  }
+  .duration-badge{
+    display:inline-block; margin-top:10px; font-family:'JetBrains Mono',monospace;
+    font-size:11px; color:var(--muted); border-top:1px solid var(--line); padding-top:8px; width:100%;
+  }
+
+  /* ---------- Preview ---------- */
+  .backbtn{
+    background:none; border:none; color:var(--muted); font-family:'Inter'; font-size:13px;
+    cursor:pointer; display:flex; align-items:center; gap:6px; margin-bottom:16px; font-weight:600;
+  }
+  .backbtn:hover{ color:var(--text); }
+  .preview-head{ margin-bottom:18px; }
+  .preview-head .dname{ font-family:'Bebas Neue'; font-size:44px; letter-spacing:1px; line-height:1; }
+  .preview-head .dsub{ color:var(--muted); font-size:13px; margin-top:4px; }
+
+  .section-block{ margin-bottom:18px; }
+  .section-title{
+    display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800;
+    text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:8px;
+  }
+  .dot{ width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+  .ex-row{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--surface); border:1px solid var(--line); border-radius:10px;
+    padding:11px 14px; margin-bottom:7px; font-size:14px;
+  }
+  .ex-row .exname{ font-weight:600; }
+  .ex-row .exmeta{ color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:12.5px; white-space:nowrap; margin-left:10px; }
+
+  .start-btn{
+    width:100%; margin-top:8px; padding:17px; border:none; border-radius:14px;
+    background:var(--accent); color:#141400; font-family:'Bebas Neue'; font-size:22px;
+    letter-spacing:1.5px; cursor:pointer; transition:filter .15s, transform .1s;
+  }
+  .start-btn:hover{ filter:brightness(1.08); }
+  .start-btn:active{ transform:scale(.99); }
+
+  /* ---------- Workout view ---------- */
+  .wk-top{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;
+  }
+  .wk-top .dname{ font-family:'Bebas Neue'; font-size:24px; letter-spacing:1px; }
+  .wk-top .elapsed{
+    font-family:'JetBrains Mono',monospace; font-size:15px; color:var(--accent); font-weight:700;
+    background:var(--surface); border:1px solid var(--line); padding:5px 11px; border-radius:100px;
+  }
+
+  .progressbar{
+    height:5px; width:100%; background:var(--surface2); border-radius:100px; overflow:hidden; margin-bottom:22px;
+  }
+  .progressbar > div{
+    height:100%; background:linear-gradient(90deg, var(--accent), var(--effort));
+    transition:width .3s ease;
+  }
+
+  .stage{
+    background:var(--surface); border:1px solid var(--line); border-radius:18px;
+    padding:26px 22px 24px; text-align:center; margin-bottom:16px;
+  }
+  .stage .seclabel{
+    display:inline-flex; align-items:center; gap:7px; font-size:11.5px; font-weight:800;
+    text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:10px;
+  }
+  .stage .exname{ font-family:'Bebas Neue'; font-size:34px; letter-spacing:.5px; line-height:1.05; margin-bottom:6px; }
+  .stage .setcount{ font-size:13px; color:var(--muted); font-weight:600; margin-bottom:20px; }
+
+  .ring-wrap{ position:relative; width:210px; height:210px; margin:0 auto 20px; }
+  .ring-wrap svg{ transform:rotate(-90deg); }
+  .ring-bg{ fill:none; stroke:var(--surface2); stroke-width:12; }
+  .ring-fg{ fill:none; stroke:var(--accent); stroke-width:12; stroke-linecap:round; transition:stroke-dashoffset .3s linear; }
+  .ring-fg.rest{ stroke:var(--effort); }
+  .ring-center{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .ring-center .num{ font-family:'JetBrains Mono',monospace; font-size:42px; font-weight:700; }
+  .ring-center .lbl{ font-size:11px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; margin-top:4px; }
+
+  .reps-target{
+    font-family:'Bebas Neue'; font-size:56px; letter-spacing:1px; color:var(--text); margin-bottom:22px;
+  }
+  .reps-target span{ font-size:20px; color:var(--muted); font-family:'Inter'; letter-spacing:0; }
+
+  .action-btn{
+    width:100%; padding:18px; border:none; border-radius:14px; cursor:pointer;
+    font-family:'Bebas Neue'; font-size:24px; letter-spacing:1.5px;
+    background:var(--accent); color:#141400; transition:filter .15s, transform .1s;
+  }
+  .action-btn:hover{ filter:brightness(1.08); }
+  .action-btn:active{ transform:scale(.99); }
+  .action-btn.skip{
+    background:transparent; color:var(--muted); border:1px solid var(--line); margin-top:10px; font-size:15px; padding:12px;
+    font-family:'Inter'; font-weight:700; letter-spacing:.3px;
+  }
+  .action-btn.skip:hover{ color:var(--text); border-color:var(--muted); }
+
+  .ctrl-row{ display:flex; gap:10px; margin-bottom:16px; }
+  .ctrl-btn{
+    flex:1; padding:13px; border-radius:12px; border:1px solid var(--line); background:var(--surface);
+    color:var(--text); font-weight:700; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px;
+  }
+  .ctrl-btn:hover{ border-color:var(--muted); }
+  .ctrl-btn.pause-active{ border-color:var(--accent); color:var(--accent); }
+  .ctrl-btn.end{ color:#FF8A70; }
+  .ctrl-btn.end:hover{ border-color:#FF8A70; }
+
+  .upcoming{ margin-top:6px; }
+  .upcoming-title{
+    font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:18px 0 8px 2px;
+  }
+  .up-row{
+    display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; margin-bottom:6px;
+    background:var(--surface); border:1px solid var(--line); cursor:pointer; font-size:13.5px;
+  }
+  .up-row:hover{ border-color:var(--muted); }
+  .up-row.current{ border-color:var(--accent); background:rgba(232,185,0,0.06); }
+  .up-row.done{ opacity:.45; }
+  .up-row .status{ width:18px; height:18px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:11px; border:1.5px solid var(--muted); }
+  .up-row.done .status{ background:var(--accent); border-color:var(--accent); color:#141400; font-weight:800; }
+  .up-row.current .status{ border-color:var(--accent); }
+  .up-row .uname{ flex:1; font-weight:600; }
+  .up-row .umeta{ color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:11.5px; }
+
+  /* ---------- Done view ---------- */
+  .done-wrap{ text-align:center; padding:60px 10px; }
+  .done-wrap .big{ font-family:'Bebas Neue'; font-size:52px; color:var(--accent); letter-spacing:1px; }
+  .done-wrap .sub{ color:var(--muted); margin-top:8px; font-size:14px; }
+  .done-stats{ display:flex; justify-content:center; gap:30px; margin:30px 0 34px; }
+  .done-stats div{ text-align:center; }
+  .done-stats .v{ font-family:'JetBrains Mono',monospace; font-size:26px; font-weight:700; }
+  .done-stats .k{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:2px; }
+
+  .hidden{ display:none !important; }
+
+  @media (max-width:420px){
+    .day-grid{ grid-template-columns:1fr; }
+    .ring-wrap{ width:180px; height:180px; }
+    .ring-center .num{ font-size:36px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brand">
+    <div class="mark">IRON<span>LOG</span></div>
+  </div>
+  <div style="text-align:center;margin-top:-20px;margin-bottom:26px;">
+    <span class="tag" style="color:var(--muted);font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Pick a day. Press start. Lift.</span>
+  </div>
+
+  <!-- ================= DAY SELECT ================= -->
+  <div id="view-select">
+    <div class="day-grid" id="dayGrid"></div>
+  </div>
+
+  <!-- ================= PREVIEW ================= -->
+  <div id="view-preview" class="hidden">
+    <button class="backbtn" onclick="goToSelect()">&larr; All days</button>
+    <div class="preview-head">
+      <div class="dname" id="pv-dname"></div>
+      <div class="dsub" id="pv-dsub"></div>
+    </div>
+    <div id="pv-sections"></div>
+    <button class="start-btn" onclick="startWorkout()">START WORKOUT</button>
+  </div>
+
+  <!-- ================= WORKOUT ================= -->
+  <div id="view-workout" class="hidden">
+    <div class="wk-top">
+      <div class="dname" id="wk-dname"></div>
+      <div class="elapsed" id="wk-elapsed">00:00</div>
+    </div>
+    <div class="progressbar"><div id="wk-progress" style="width:0%"></div></div>
+
+    <div class="stage">
+      <div class="seclabel"><span class="dot" id="stage-dot"></span><span id="stage-section"></span></div>
+      <div class="exname" id="stage-exname"></div>
+      <div class="setcount" id="stage-setcount"></div>
+
+      <div id="stage-ring" class="ring-wrap hidden">
+        <svg width="210" height="210" viewBox="0 0 210 210">
+          <circle class="ring-bg" cx="105" cy="105" r="90"></circle>
+          <circle class="ring-fg" id="ringFg" cx="105" cy="105" r="90" stroke-dasharray="565.5" stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="ring-center">
+          <div class="num" id="ring-num">00:00</div>
+          <div class="lbl" id="ring-lbl">rest</div>
+        </div>
+      </div>
+
+      <div id="stage-reps" class="hidden">
+        <div class="reps-target" id="reps-target">-- <span>reps</span></div>
+      </div>
+
+      <button class="action-btn" id="stage-action" onclick="handleAction()">COMPLETE SET</button>
+      <button class="action-btn skip hidden" id="stage-skip" onclick="skipRest()">Skip rest</button>
+    </div>
+
+    <div class="ctrl-row">
+      <button class="ctrl-btn" id="pauseBtn" onclick="togglePause()">⏸ Pause</button>
+      <button class="ctrl-btn end" onclick="endWorkout()">✕ End workout</button>
+    </div>
+
+    <div class="upcoming-title">Workout order</div>
+    <div id="wk-list"></div>
+  </div>
+
+  <!-- ================= DONE ================= -->
+  <div id="view-done" class="hidden">
+    <div class="done-wrap">
+      <div class="big">WORKOUT DONE 💪</div>
+      <div class="sub" id="done-day"></div>
+      <div class="done-stats">
+        <div><div class="v" id="done-time">00:00</div><div class="k">Time</div></div>
+        <div><div class="v" id="done-sets">0</div><div class="k">Sets</div></div>
+        <div><div class="v" id="done-ex">0</div><div class="k">Exercises</div></div>
+      </div>
+      <button class="start-btn" onclick="goToSelect()">BACK TO DAYS</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   DATA
+============================================================ */
+const COLORS = {
+  Warmup:'var(--c-warmup)', Chest:'var(--c-chest)', Back:'var(--c-back)',
+  Legs:'var(--c-legs)', Shoulders:'var(--c-shoulders)', Biceps:'var(--c-arms)',
+  Triceps:'var(--c-arms)', Abs:'var(--c-abs)', Forearms:'var(--c-forearms)', Finisher:'var(--c-effort)'
+};
+COLORS.Finisher = 'var(--effort)';
+
+// exercise: {name, section, sets, reps (string, or null if timed), rest (sec), work (sec, if timed set)}
+const DAYS = [
+  { name:'Monday', focus:'Chest + Biceps + Abs', duration:40, exercises:[
+    {name:'Warm-up: Push Ups', section:'Warmup', sets:1, reps:'20', rest:20},
+    {name:'Band Shoulder Warm-up', section:'Warmup', sets:1, work:120, rest:20},
+    {name:'Barbell Bench Press', section:'Chest', sets:4, reps:'6-8', rest:90},
+    {name:'Incline Dumbbell Press', section:'Chest', sets:3, reps:'8-10', rest:75},
+    {name:'Cable Fly', section:'Chest', sets:3, reps:'12-15', rest:60},
+    {name:'EZ Bar Curl', section:'Biceps', sets:3, reps:'10', rest:60},
+    {name:'Hammer Curl', section:'Biceps', sets:3, reps:'12', rest:60},
+    {name:'Laydown Leg Raises', section:'Abs', sets:3, reps:'12', rest:45},
+    {name:'Mountain Climbers', section:'Abs', sets:3, reps:'15', rest:45},
+  ]},
+  { name:'Tuesday', focus:'Lower Body + Back', duration:40, exercises:[
+    {name:'General Warm-up', section:'Warmup', sets:1, work:300, rest:20},
+    {name:'Squats', section:'Legs', sets:4, reps:'6-8', rest:90},
+    {name:'Dumbbell Deadlift', section:'Legs', sets:3, reps:'10', rest:75},
+    {name:'Walking Lunges', section:'Legs', sets:2, reps:'12 each leg', rest:60},
+    {name:'Lat Pulldown', section:'Back', sets:3, reps:'10', rest:75},
+    {name:'Seated Cable Row', section:'Back', sets:3, reps:'10', rest:75},
+    {name:'Straight-arm Pulldown', section:'Back', sets:2, reps:'12', rest:60},
+    {name:'Treadmill Run', section:'Finisher', sets:1, work:240, rest:0},
+  ]},
+  { name:'Wednesday', focus:'Chest + Triceps + Shoulders', duration:40, exercises:[
+    {name:'General Warm-up', section:'Warmup', sets:1, work:300, rest:20},
+    {name:'Incline Barbell Press', section:'Chest', sets:4, reps:'8', rest:90},
+    {name:'Machine Chest Press', section:'Chest', sets:3, reps:'10', rest:75},
+    {name:'Cable Pull Down', section:'Chest', sets:2, reps:'15', rest:45},
+    {name:'Rope Pushdown', section:'Triceps', sets:3, reps:'12', rest:60},
+    {name:'Overhead Cable Extension', section:'Triceps', sets:3, reps:'12', rest:60},
+    {name:'Dumbbell Lateral Raise', section:'Shoulders', sets:3, reps:'15', rest:45},
+    {name:'Face Pull', section:'Shoulders', sets:2, reps:'15', rest:45},
+  ]},
+  { name:'Thursday', focus:'Legs + Abs', duration:40, exercises:[
+    {name:'General Warm-up', section:'Warmup', sets:1, work:300, rest:20},
+    {name:'Leg Press', section:'Legs', sets:4, reps:'10', rest:90},
+    {name:'Bulgarian Split Squat', section:'Legs', sets:3, reps:'10', rest:75},
+    {name:'Leg Curl', section:'Legs', sets:3, reps:'12', rest:60},
+    {name:'Standing Calf Raise', section:'Legs', sets:3, reps:'15', rest:45},
+    {name:'Mountain Climbers', section:'Abs', sets:3, reps:'15', rest:45},
+    {name:'Plank', section:'Abs', sets:3, work:60, rest:45},
+    {name:'Russian Twist', section:'Abs', sets:3, reps:'20', rest:45},
+  ]},
+  { name:'Friday', focus:'Chest + Biceps + Forearms', duration:40, exercises:[
+    {name:'General Warm-up', section:'Warmup', sets:1, work:300, rest:20},
+    {name:'Flat Dumbbell Press', section:'Chest', sets:4, reps:'8', rest:90},
+    {name:'Incline Machine Press', section:'Chest', sets:3, reps:'10', rest:75},
+    {name:'Cable Fly (High to Low)', section:'Chest', sets:3, reps:'15', rest:60},
+    {name:'Seated Hammer Curl', section:'Biceps', sets:3, reps:'10', rest:60},
+    {name:'Bar Curl', section:'Biceps', sets:3, reps:'12', rest:60},
+    {name:'Wrist Curl', section:'Forearms', sets:3, reps:'15', rest:30},
+    {name:'Reverse Wrist Curl', section:'Forearms', sets:3, reps:'15', rest:30},
+  ]},
+  { name:'Saturday', focus:'Shoulders + Triceps + Abs', duration:40, exercises:[
+    {name:'General Warm-up', section:'Warmup', sets:1, work:300, rest:20},
+    {name:'Seated Dumbbell Shoulder Press', section:'Shoulders', sets:4, reps:'8', rest:90},
+    {name:'Lateral Raise', section:'Shoulders', sets:3, reps:'15', rest:45},
+    {name:'Rear Delt Fly', section:'Shoulders', sets:3, reps:'15', rest:45},
+    {name:'Close Grip Bench Press', section:'Triceps', sets:3, reps:'8', rest:75},
+    {name:'Rope Pushdown', section:'Triceps', sets:3, reps:'12', rest:60},
+    {name:'Cable Crunch', section:'Abs', sets:3, reps:'15', rest:45},
+    {name:'Hanging Leg Raise', section:'Abs', sets:3, reps:'12', rest:45},
+    {name:'Bicycle Crunch', section:'Abs', sets:2, work:30, rest:30},
+  ]},
+];
+
+/* ============================================================
+   STATE
+============================================================ */
+let S = {
+  dayIndex:null, view:'select',
+  exIndex:0, setIndex:0, phase:'work', paused:true,
+  elapsed:0, restRemaining:0, workRemaining:0,
+  completedSets:0, timerHandle:null,
+};
+
+function fmt(sec){
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec/60).toString().padStart(2,'0');
+  const s = (sec%60).toString().padStart(2,'0');
+  return m+':'+s;
+}
+
+/* ============================================================
+   DAY SELECT / PREVIEW
+============================================================ */
+function renderDayGrid(){
+  const grid = document.getElementById('dayGrid');
+  grid.innerHTML = '';
+  DAYS.forEach((d,i)=>{
+    const groups = [...new Set(d.exercises.map(e=>e.section).filter(s=>s!=='Warmup'))];
+    const card = document.createElement('button');
+    card.className = 'day-card';
+    card.onclick = ()=>selectDay(i);
+    card.innerHTML = `
+      <div class="dname">${d.name}</div>
+      <div class="dfocus">${d.focus}</div>
+      <div class="chips">${groups.map(g=>`<span class="chip" style="background:${COLORS[g]}">${g}</span>`).join('')}</div>
+      <div class="duration-badge">~${d.duration} min &nbsp;·&nbsp; ${d.exercises.length} exercises</div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function goToSelect(){
+  clearInterval(S.timerHandle);
+  S = { dayIndex:null, view:'select', exIndex:0, setIndex:0, phase:'work', paused:true,
+        elapsed:0, restRemaining:0, workRemaining:0, completedSets:0, timerHandle:null };
+  show('view-select');
+}
+
+function selectDay(i){
+  S.dayIndex = i;
+  const d = DAYS[i];
+  document.getElementById('pv-dname').textContent = d.name;
+  document.getElementById('pv-dsub').textContent = `${d.focus} · ~${d.duration} min`;
+
+  const sections = [];
+  let lastSec = null;
+  d.exercises.forEach(e=>{
+    if(e.section !== lastSec){ sections.push({section:e.section, items:[]}); lastSec = e.section; }
+    sections[sections.length-1].items.push(e);
+  });
+
+  const container = document.getElementById('pv-sections');
+  container.innerHTML = sections.map(sec=>`
+    <div class="section-block">
+      <div class="section-title"><span class="dot" style="background:${COLORS[sec.section]}"></span>${sec.section}</div>
+      ${sec.items.map(e=>`
+        <div class="ex-row">
+          <span class="exname">${e.name}</span>
+          <span class="exmeta">${e.reps ? (e.sets+' × '+e.reps) : (e.sets+' × '+e.work+'s')}</span>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+
+  show('view-preview');
+}
+
+/* ============================================================
+   WORKOUT ENGINE
+============================================================ */
+function currentEx(){ return DAYS[S.dayIndex].exercises[S.exIndex]; }
+function totalSets(){ return DAYS[S.dayIndex].exercises.reduce((a,e)=>a+e.sets,0); }
+
+function startWorkout(){
+  S.exIndex = 0; S.setIndex = 0; S.phase = 'work'; S.paused = false;
+  S.elapsed = 0; S.completedSets = 0;
+  const ex = currentEx();
+  S.workRemaining = ex.work || 0;
+  S.restRemaining = 0;
+  document.getElementById('wk-dname').textContent = DAYS[S.dayIndex].name;
+  clearInterval(S.timerHandle);
+  S.timerHandle = setInterval(tick, 1000);
+  updatePauseBtn();
+  renderWorkout();
+  show('view-workout');
+}
+
+function tick(){
+  if(S.paused) return;
+  S.elapsed++;
+  if(S.phase === 'rest'){
+    S.restRemaining--;
+    if(S.restRemaining <= 0){ advanceAfterRest(); }
+  } else if(S.phase === 'work' && currentEx().work){
+    S.workRemaining--;
+    if(S.workRemaining <= 0){ completeSet(true); return; }
+  }
+  renderWorkout();
+}
+
+function handleAction(){
+  // manual "Complete Set" press (rep-based exercises)
+  completeSet(false);
+}
+
+function completeSet(auto){
+  S.completedSets++;
+  const ex = currentEx();
+  if(ex.rest && ex.rest > 0){
+    S.phase = 'rest';
+    S.restRemaining = ex.rest;
+  } else {
+    advanceAfterRest();
+    return;
+  }
+  renderWorkout();
+}
+
+function skipRest(){
+  S.restRemaining = 0;
+  advanceAfterRest();
+}
+
+function advanceAfterRest(){
+  const ex = currentEx();
+  if(S.setIndex + 1 < ex.sets){
+    S.setIndex++;
+    S.phase = 'work';
+    S.workRemaining = ex.work || 0;
+  } else {
+    S.exIndex++;
+    S.setIndex = 0;
+    if(S.exIndex >= DAYS[S.dayIndex].exercises.length){
+      finishWorkout();
+      return;
+    }
+    S.phase = 'work';
+    S.workRemaining = currentEx().work || 0;
+  }
+  renderWorkout();
+}
+
+function jumpToExercise(idx){
+  if(idx === S.exIndex) return;
+  S.exIndex = idx;
+  S.setIndex = 0;
+  S.phase = 'work';
+  S.workRemaining = currentEx().work || 0;
+  renderWorkout();
+}
+
+function togglePause(){
+  S.paused = !S.paused;
+  updatePauseBtn();
+}
+function updatePauseBtn(){
+  const btn = document.getElementById('pauseBtn');
+  btn.textContent = S.paused ? '▶ Resume' : '⏸ Pause';
+  btn.classList.toggle('pause-active', S.paused);
+}
+
+function endWorkout(){
+  if(confirm('End this workout now? Your progress will be lost.')){
+    clearInterval(S.timerHandle);
+    goToSelect();
+  }
+}
+
+function finishWorkout(){
+  clearInterval(S.timerHandle);
+  document.getElementById('done-day').textContent = DAYS[S.dayIndex].name + ' — ' + DAYS[S.dayIndex].focus;
+  document.getElementById('done-time').textContent = fmt(S.elapsed);
+  document.getElementById('done-sets').textContent = S.completedSets;
+  document.getElementById('done-ex').textContent = DAYS[S.dayIndex].exercises.length;
+  show('view-done');
+}
+
+/* ============================================================
+   RENDER WORKOUT
+============================================================ */
+const RING_CIRC = 2 * Math.PI * 90;
+
+function renderWorkout(){
+  document.getElementById('wk-elapsed').textContent = fmt(S.elapsed);
+  const pct = Math.min(100, (S.completedSets / totalSets()) * 100);
+  document.getElementById('wk-progress').style.width = pct + '%';
+
+  const ex = currentEx();
+  document.getElementById('stage-dot').style.background = COLORS[ex.section];
+  document.getElementById('stage-section').textContent = ex.section;
+  document.getElementById('stage-exname').textContent = ex.name;
+  document.getElementById('stage-setcount').textContent = `SET ${S.setIndex+1} of ${ex.sets}`;
+
+  const ring = document.getElementById('stage-ring');
+  const repsBox = document.getElementById('stage-reps');
+  const actionBtn = document.getElementById('stage-action');
+  const skipBtn = document.getElementById('stage-skip');
+  const ringFg = document.getElementById('ringFg');
+  const ringNum = document.getElementById('ring-num');
+  const ringLbl = document.getElementById('ring-lbl');
+
+  if(S.phase === 'rest'){
+    ring.classList.remove('hidden');
+    repsBox.classList.add('hidden');
+    actionBtn.classList.add('hidden');
+    skipBtn.classList.remove('hidden');
+
+    ringFg.classList.add('rest');
+    const frac = ex.rest ? S.restRemaining / ex.rest : 0;
+    ringFg.style.strokeDasharray = RING_CIRC;
+    ringFg.style.strokeDashoffset = RING_CIRC * (1 - frac);
+    ringNum.textContent = fmt(S.restRemaining);
+    ringLbl.textContent = 'rest';
+  } else if(ex.work){
+    ring.classList.remove('hidden');
+    repsBox.classList.add('hidden');
+    actionBtn.classList.add('hidden');
+    skipBtn.classList.add('hidden');
+
+    ringFg.classList.remove('rest');
+    const frac = S.workRemaining / ex.work;
+    ringFg.style.strokeDasharray = RING_CIRC;
+    ringFg.style.strokeDashoffset = RING_CIRC * (1 - frac);
+    ringNum.textContent = fmt(S.workRemaining);
+    ringLbl.textContent = 'work';
+  } else {
+    ring.classList.add('hidden');
+    repsBox.classList.remove('hidden');
+    actionBtn.classList.remove('hidden');
+    skipBtn.classList.add('hidden');
+    document.getElementById('reps-target').innerHTML = `${ex.reps} <span>reps</span>`;
+    actionBtn.textContent = 'COMPLETE SET';
+  }
+
+  renderList();
+}
+
+function renderList(){
+  const list = document.getElementById('wk-list');
+  const exs = DAYS[S.dayIndex].exercises;
+  list.innerHTML = exs.map((e,i)=>{
+    const state = i < S.exIndex ? 'done' : (i === S.exIndex ? 'current' : '');
+    const status = state==='done' ? '✓' : (i+1);
+    return `
+      <div class="up-row ${state}" onclick="jumpToExercise(${i})">
+        <span class="status">${status}</span>
+        <span class="uname">${e.name}</span>
+        <span class="umeta">${e.reps ? (e.sets+'×'+e.reps) : (e.sets+'×'+e.work+'s')}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ============================================================
+   VIEW SWITCH
+============================================================ */
+function show(id){
+  ['view-select','view-preview','view-workout','view-done'].forEach(v=>{
+    document.getElementById(v).classList.toggle('hidden', v!==id);
+  });
+}
+
+renderDayGrid();
+</script>
+</body>
+</html>
